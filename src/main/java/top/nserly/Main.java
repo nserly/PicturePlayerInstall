@@ -13,7 +13,7 @@ public class Main {
     public Main() {
     }
 
-    public static void main(String[] args) {
+    static void main() {
         MainFrame mainFrame = new MainFrame();
         mainFrame.pack();
         mainFrame.setLocationRelativeTo(null);
