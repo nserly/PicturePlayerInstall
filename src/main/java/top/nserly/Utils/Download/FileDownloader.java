@@ -391,7 +391,7 @@ public class FileDownloader implements Runnable {
                 if (!FileHashUtil.verifyFileHash(tempFile, this.HashCodeType, this.HashCode)) {
                     System.out.println("File hash verification failed: " + this.sourceUrl);
                     tempFile.delete();
-                    bytesRead.set(0);
+                    resetDownload();
                     startDownload();
                     return;
                 }

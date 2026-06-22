@@ -1,15 +1,18 @@
 package top.nserly.Components;
 
-import java.awt.*;
 import javax.swing.*;
 
-import com.intellij.uiDesigner.core.GridConstraints;
-import com.intellij.uiDesigner.core.GridLayoutManager;
 import top.nserly.Utils.Download.DownloadSoftware;
 import top.nserly.Utils.Download.VersionID;
 import top.nserly.Utils.Exception.ExceptionHandler;
 
+import java.awt.*;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+
 public class ShowDownloadStatusFrame extends JFrame {
+    private final JFrame ower;
+    private final JFrame showDownloadStatusFrame;
     private final VersionID versionID;
     private final String savePath;
     private JPanel MainPanel;
@@ -18,7 +21,9 @@ public class ShowDownloadStatusFrame extends JFrame {
     private JTextArea InfoTextArea;
     public DownloadSoftware downloadSoftware;
 
-    public ShowDownloadStatusFrame(VersionID versionID, String savePath) {
+    public ShowDownloadStatusFrame(JFrame ower, VersionID versionID, String savePath) {
+        this.showDownloadStatusFrame = this;
+        this.ower = ower;
         this.setAlwaysOnTop(true);
         this.setContentPane(this.MainPanel);
         this.setLocationRelativeTo(null);
@@ -26,16 +31,19 @@ public class ShowDownloadStatusFrame extends JFrame {
         this.initListener();
         this.versionID = versionID;
         this.savePath = savePath;
+        this.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
     }
 
     public void startDownloadAndWait() {
+        this.setTitle("Downloading Software...");
         this.setVisible(true);
+        this.ower.setVisible(false);
         this.downloadSoftware = new DownloadSoftware(this.versionID, this.savePath);
         this.totalDownloadProgressBar.setMaximum(this.downloadSoftware.TotalFileCount * this.currentDownloadProgressBar.getMaximum());
         this.downloadSoftware.startDownload();
         (new Thread(() -> {
             while (true) {
-                if (!this.downloadSoftware.isCompleted) {
+                if (!this.downloadSoftware.isCompleted()) {
                     this.currentDownloadProgressBar.setValue((int) this.downloadSoftware.currentDownloadingFileProgress);
                     this.totalDownloadProgressBar.setValue(this.downloadSoftware.currentDownloadingFileIndex * this.currentDownloadProgressBar.getMaximum() + (int) this.downloadSoftware.currentDownloadingFileProgress);
                     this.InfoTextArea.append("正在下载: " + this.downloadSoftware.currentDownloadingFileIndex + "/" + this.downloadSoftware.TotalFileCount + " " + this.downloadSoftware.currentDownloadingFileProgress + "%\n");
@@ -67,9 +75,21 @@ public class ShowDownloadStatusFrame extends JFrame {
         }
 
         this.dispose();
+        this.ower.setVisible(true);
     }
 
     private void initListener() {
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                int choice = JOptionPane.showConfirmDialog(showDownloadStatusFrame, "是否停止下载？", "下载终止", JOptionPane.YES_NO_OPTION);
+                if (choice == 0) {
+                    downloadSoftware.stopDownload();
+                    dispose();
+                    ower.setVisible(true);
+                }
+            }
+        });
     }
 
 }

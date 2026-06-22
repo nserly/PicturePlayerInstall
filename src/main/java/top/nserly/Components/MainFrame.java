@@ -1,17 +1,12 @@
 package top.nserly.Components;
 
 import java.awt.*;
+import java.io.File;
 import java.io.IOException;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import javax.swing.*;
-import javax.swing.plaf.FontUIResource;
-import javax.swing.text.StyleContext;
 
-import com.intellij.uiDesigner.core.GridConstraints;
-import com.intellij.uiDesigner.core.GridLayoutManager;
-import com.intellij.uiDesigner.core.Spacer;
 import top.nserly.Utils.Download.FileContents;
 import top.nserly.Utils.Download.FileDownloader;
 import top.nserly.Utils.Download.VersionID;
@@ -23,8 +18,10 @@ public class MainFrame extends JFrame {
     private JButton ChooseButton;
     private JButton downloadButton;
     private JPanel MainPanel;
+    private final String webSite;
 
-    public MainFrame() {
+    public MainFrame(String webSite) {
+        this.webSite = webSite;
         this.setContentPane(MainPanel);
         initListener();
     }
@@ -32,10 +29,10 @@ public class MainFrame extends JFrame {
 
     private void initListener() {
         this.savePathField.setText(getDefaultInstallPath(System.getProperty("os.name")));
-        this.ChooseButton.addActionListener((e) -> {
+        this.ChooseButton.addActionListener((_) -> {
             JFileChooser fileChooser = new JFileChooser(this.savePathField.getText());
             fileChooser.setFileSelectionMode(1);
-            int returnVal = fileChooser.showOpenDialog((Component) null);
+            int returnVal = fileChooser.showOpenDialog(null);
             if (returnVal == 0) {
                 String filePath = fileChooser.getSelectedFile().getAbsolutePath();
                 this.savePathField.setText(filePath);
@@ -48,13 +45,16 @@ public class MainFrame extends JFrame {
             if (!savePath.endsWith("/")) {
                 savePath = savePath + "/";
             }
-
             savePath = savePath + "PicturePlayer/";
-            FileDownloader fileDownloader = new FileDownloader("https://gitee.com/nserly-huaer/ImagePlayer/raw/master/artifacts/PicturePlayer_jar/VersionID.sum", savePath);
+            cleanDirectory(savePath);
+            System.out.println("Cleaned the install directory: " + savePath);
+
+            FileDownloader fileDownloader = new FileDownloader(this.webSite, savePath);
             fileDownloader.startDownload();
             VersionID versionID = VersionID.gson.fromJson(FileContents.read(fileDownloader.getFinalPath()), VersionID.class);
-            ShowDownloadStatusFrame showDownloadStatusFrame = new ShowDownloadStatusFrame(versionID, savePath);
+            ShowDownloadStatusFrame showDownloadStatusFrame = new ShowDownloadStatusFrame(this, versionID, savePath);
             showDownloadStatusFrame.startDownloadAndWait();
+            if (!showDownloadStatusFrame.downloadSoftware.isCompleted()) return;
             int choice = JOptionPane.showConfirmDialog(this, "下载完成，是否启动？", "下载完成", JOptionPane.YES_NO_OPTION);
             if (choice == 0) {
                 try {
@@ -72,11 +72,27 @@ public class MainFrame extends JFrame {
         })).start());
     }
 
+    private static void cleanDirectory(String path) {
+        File directory = new File(path);
+        if (directory.exists() && directory.isDirectory()) {
+            File[] files = directory.listFiles();
+            if (files == null) return;
+            for (File file : files) {
+                if (file.isDirectory()) {
+                    cleanDirectory(file.getAbsolutePath());
+                    file.delete();
+                } else {
+                    file.delete();
+                }
+            }
+        }
+    }
+
     private static String getDefaultInstallPath(String os) {
         Map<String, String> env = System.getenv();
         os = os.toLowerCase();
         if (os.contains("win")) {
-            return env.containsKey("ProgramFiles") ? (String) env.get("ProgramFiles") : (String) env.getOrDefault("ProgramFiles(x86)", "C:\\Program Files");
+            return env.containsKey("ProgramFiles") ? env.get("ProgramFiles") : env.getOrDefault("ProgramFiles(x86)", "C:\\Program Files");
         } else if (os.contains("mac")) {
             return "/Applications";
         } else {
